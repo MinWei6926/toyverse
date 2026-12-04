@@ -10,6 +10,7 @@
     "db:validate": "prisma validate",
     "db:generate": "prisma generate",
     "db:vercel-prepare": "node prisma/vercel-prepare.mjs",
+    "db:sync-to-cloud": "node prisma/sync-local-to-cloud.mjs",
     "db:seed": "prisma db seed",
     "db:customer-fixtures": "node --experimental-strip-types prisma/create-customer-fixtures.mjs",
     "db:sales-fixture": "node --experimental-strip-types prisma/create-sales-fixture.mjs",

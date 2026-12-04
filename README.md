@@ -25,7 +25,7 @@ TOYVERSE là nền tảng thương mại điện tử chuyên biệt cho đồ c
 | `apps/admin` (`@toyverse/admin`) | Next.js Admin Portal & Backend API (`http://localhost:3001`): `19` trang quản trị, `7` component, `35` tuyến API (`18` `/api/admin/*`, `4` `/api/auth/*`, `12` `/api/store/*`, `1` `/api/health`) và `7` thư viện lõi (`auth.ts`, `cors.ts`, `rate-limit.ts`, `dashboard-data.ts`, `transfer-payment.ts`, `password-setup.ts`, `prisma.ts`). |
 | `packages/contracts` (`@toyverse/contracts`) | Hợp đồng kiểu dữ liệu dùng chung duy nhất ([index.ts](packages/contracts/src/index.ts)): `Product`, `ProductMedia`, `Brand`, `OrderStatus`, `PaymentMethod`, `PaymentStatus`, `CheckoutQuote` và `30` khóa `AdminPermission`. |
 | `apps/admin/prisma` | Lược đồ `25` model & `10` enum ([schema.prisma](apps/admin/prisma/schema.prisma)), `9` migration gốc (không sửa đổi) và script đồng bộ/xuất Excel. |
-| `src/data/data.json` | Nguồn catalog mô tả & giá gốc **chỉ đọc**; tuyệt đối không ghi đè. |
+| `src/data/data.json` | Nguồn catalog mô tả & giá gốc **chỉ đọc, giữ cục bộ** (đã loại trừ trong `.gitignore`, không đưa lên GitHub). |
 | `public/` | Logo, ảnh và tài nguyên tĩnh. |
 | `exports/postgresql/` | Thư mục lưu workbook `.xlsx` xuất từ PostgreSQL (đã đưa vào `.gitignore`). |
 
@@ -179,7 +179,7 @@ sequenceDiagram
     API->>DB: Ghi InventoryMovement (SALE), giảm StockLot.quantityRemaining & Product.stock
     API->>DB: COMMIT
     alt paymentMethod == BANK
-      API-->>Guest: Trả Order + VietQR (970415 · 109887437999 · HUYNH CAO MAN DUY · addInfo=orderCode)
+      API-->>Guest: Trả Order + VietQR (theo biến môi trường TOYVERSE_TRANSFER_* · addInfo=orderCode)
     else paymentMethod == COD
       API-->>Guest: Trả Order (chờ giao & thu hộ)
     end
@@ -199,7 +199,7 @@ sequenceDiagram
 
 Vòng đời giao vận (`OrderStatus`: `7` trạng thái) độc lập hoàn toàn với vòng đời thanh toán (`PaymentStatus`: `4` trạng thái). Không có tuyến trạng thái đơn nào tự đổi `Payment.status` và ngược lại.
 
-- **VietQR ([transfer-payment.ts](apps/admin/src/lib/transfer-payment.ts)):** Sinh mã QR động từ `img.vietqr.io` cho **VietinBank (`970415`) · STK `109887437999` · `HUYNH CAO MAN DUY`** với nội dung chuyển khoản là `orderCode` và số tiền là `order.total`.
+- **VietQR ([transfer-payment.ts](apps/admin/src/lib/transfer-payment.ts)):** Sinh mã QR động từ `img.vietqr.io` dựa trên bộ biến môi trường máy chủ (`TOYVERSE_TRANSFER_BANK_ID`, `TOYVERSE_TRANSFER_ACCOUNT_NO`, `TOYVERSE_TRANSFER_ACCOUNT_NAME`) với nội dung chuyển khoản là `orderCode` và số tiền là `order.total`. Không hardcode thông tin tài khoản ngân hàng trong mã nguồn hay tài liệu công khai.
 - **Đối soát thủ công:** Khách hàng xem QR hoặc báo đã chuyển khoản không làm `Payment.status` thành `PAID`. Chỉ Owner (quyền `payments.reconcile`) ghi nhận đối soát qua `POST /api/admin/payments/[id]/reconcile` kèm nhật ký `AuditLog`.
 
 ```mermaid
@@ -239,7 +239,7 @@ flowchart TD
 | 1 | Catalog & đồng bộ `/products` | `GET /api/store/products` (`16` SP/trang, phân trang số `< 1 2 3 ... >`) và `GET /api/store/products/collections` (`11` SP giảm giá + Top `10` bán chạy); đồng bộ URL 2 chiều an toàn khi bấm Back/deep-link. | `apps/customer/src/components/catalog-explorer.tsx`, `apps/admin/src/app/api/store/products/route.ts`, `.../collections/route.ts` |
 | 2 | Giỏ hàng theo phiên & Yêu thích | Lưu riêng theo phiên đăng nhập (`toyverse-cart:session:<userId>`) và khôi phục trạng thái giỏ trước đăng nhập khi đăng xuất/`401` (không hồi sinh món đã đặt); yêu thích đồng bộ theo `?skus=`. | `apps/customer/src/components/cart-store.tsx`, `wishlist-store.tsx`, `wishlist-section.tsx` |
 | 3 | Báo giá & Đặt hàng FIFO | Phí ship `30.000₫` / miễn phí `>= 999.000₫`; đặt hàng `Serializable` + `FOR UPDATE` + sắp xếp `product.id` + `Idempotency-Key`. | `apps/customer/src/lib/checkout-quote.ts`, `apps/admin/src/app/api/store/checkout/quote/route.ts`, `.../store/orders/route.ts` |
-| 4 | Thanh toán COD & VietQR | Tạo hướng dẫn QR `970415` / `109887437999` / `HUYNH CAO MAN DUY`; đối soát thủ công bởi Owner. | `apps/admin/src/lib/transfer-payment.ts`, `apps/admin/src/app/api/admin/payments/[id]/reconcile/route.ts` |
+| 4 | Thanh toán COD & VietQR | Tạo hướng dẫn QR từ biến môi trường `TOYVERSE_TRANSFER_*`; đối soát thủ công bởi Owner. | `apps/admin/src/lib/transfer-payment.ts`, `apps/admin/src/app/api/admin/payments/[id]/reconcile/route.ts` |
 | 5 | Kho, Nhập lô & Đổi trả | Chặn chứng từ `SAMPLE-` trên nhập kho/nhận hoàn; ghi `InventoryMovement`; tự đồng bộ `Product.stock` và `Product.status`. | `apps/admin/src/app/api/admin/inventory/route.ts`, `.../opening-lots/route.ts`, `.../returns/[id]/route.ts` |
 | 6 | Xác thực, RBAC & Phòng thủ API | bcrypt cost 12, session hash SHA-256, `30` quyền RBAC, lọc trường theo vai trò, `jsonNoCors`, sliding-window rate limiter. | `apps/admin/src/lib/auth.ts`, `cors.ts`, `rate-limit.ts` |
 | 7 | Dashboard & Vận hành Admin | Phân tách Owner (`/`) và Sales (`/sales`); chuẩn hóa múi giờ `Asia/Ho_Chi_Minh`; trừ `Refund` hoàn tất; loại `SAMPLE_FIXTURE`; chỉ hiển thị lợi nhuận khi đủ bằng chứng FIFO. | `apps/admin/src/lib/dashboard-data.ts`, `apps/admin/src/components/admin-shell.tsx`, `overview-dashboard.tsx` |
@@ -268,9 +268,9 @@ flowchart TD
 ### 6.1 Xác thực, phân quyền & phòng thủ biên mạng
 
 - **Mật khẩu & phiên làm việc (`apps/admin/src/lib/auth.ts`):** Mật khẩu tối thiểu `8` ký tự, băm `bcryptjs` cost `12`. Token phiên và token kích hoạt/đặt lại mật khẩu nhân sự (`24` giờ, dùng một lần, tự thu hồi toàn bộ phiên cũ) sinh từ `32` byte CSPRNG và chỉ lưu giá trị băm SHA-256 trong PostgreSQL. Cookie tách hai miền: `toyverse_customer_session` (`30` ngày) và `toyverse_admin_session` (`8` giờ), thiết lập `HttpOnly; SameSite=Lax; Path=/` (tự thêm `Secure` khi `NODE_ENV=production`).
-- **Tài khoản vận hành local (không lưu mật khẩu trong README/Git):**
-  - Owner: `toyversepage@gmail.com` (dùng mật khẩu cục bộ đã thiết lập; bootstrap qua `ADMIN_EMAIL`/`ADMIN_PASSWORD` chỉ chạy khi bảng `User` trống).
-  - Sales fixture: `sales.toyverse@example.test` (`toyverse_sales_demo`), cấp lại quyền truy cập qua liên kết kích hoạt `24h` hoặc khóa/mở khóa tại `/roles`.
+- **Tài khoản vận hành local (không lưu thông tin thật hay mật khẩu trong README/Git):**
+  - Owner: cấu hình qua biến môi trường `ADMIN_EMAIL` / `ADMIN_PASSWORD` (chỉ bootstrap khi bảng `User` trống; mật khẩu tối thiểu 8 ký tự).
+  - Sales fixture (môi trường test local): cấp quyền truy cập qua liên kết kích hoạt `24h` hoặc khóa/mở khóa tại `/roles`.
 - **Chống rò rỉ trường nội bộ:** `GET /api/store/orders` và `POST /api/store/orders/lookup` dùng `select` tường minh để loại bỏ `costOfGoods`, `internalNote`, `idempotencyKey`, `reviewNote`; `GET /api/admin/orders` chỉ trả `costOfGoods` cho `OWNER`.
 - **CORS, Rate Limiting & Security Headers:**
   - `jsonWithCors` khóa theo `CUSTOMER_ORIGIN` chỉ áp dụng cho `/api/store/*`; toàn bộ `/api/admin/*` và `/api/auth/*` dùng `jsonNoCors` (same-origin).

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
@@ -44,6 +45,10 @@ try {
   }
 
   const catalogPath = resolve(process.cwd(), "../../src/data/data.json");
+  if (!existsSync(catalogPath)) {
+    console.log("Local catalog source src/data/data.json not present in repository; skipping optional catalog bootstrap.");
+    process.exit(0);
+  }
   const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
   if (!catalog || !Array.isArray(catalog.products) || catalog.currency !== "VND") {
     throw new Error("Invalid catalog source contract.");

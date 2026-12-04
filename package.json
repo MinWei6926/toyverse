@@ -18,6 +18,7 @@
     "db:generate": "npm run db:generate --workspace @toyverse/admin",
     "db:sync-catalog": "npm run db:sync-catalog --workspace @toyverse/admin",
     "db:sync-and-export": "npm run db:sync-and-export --workspace @toyverse/admin",
+    "db:sync-to-cloud": "npm run db:sync-to-cloud --workspace @toyverse/admin",
     "db:export-xlsx": "npm run db:export-xlsx --workspace @toyverse/admin",
     "db:seed": "npm run db:seed --workspace @toyverse/admin"
   },

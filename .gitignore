@@ -1,17 +1,74 @@
-node_modules/
-.next/
-dist/
-coverage/
-.turbo/
-.vercel
+# Environment
 .env
 .env.*
 !.env.example
-apps/admin/src/generated/
-apps/admin/prisma/dev.db
-apps/admin/prisma/customer-fixture-evidence.json
-/exports/
-*.log
+
+# Dependencies
+node_modules/
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.vercel
+.vercel/
 *.tsbuildinfo
+apps/admin/src/generated/
+
+# Logs
+*.log
+logs/
+
+# Database local files & dumps
+apps/admin/prisma/dev.db
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+*.backup
+
+# Reports, presentations & local audit artifacts
+Report/
+report/
+reports/
+TOYVERSE_FINAL_REPORT/
+GITHUB_PUSH_AUDIT.md
+*.docx
+*.pptx
+*.pdf
+
+# Backups and exports
+backup/
+backups/
+export/
+exports/
+/exports/
+*.xlsx
+*.csv
+
+# Private & commercial product datasets (kept local-only)
+src/data/data.json
+data/private/
+data/local/
+datasets/private/
+datasets/local/
+private-data/
+local-data/
+toyverse_products_commercial_data.json
+apps/admin/prisma/customer-fixture-evidence.json
+
+# Local uploads
+uploads/
+storage/
+
+# Generated test outputs
+playwright-report/
+test-results/
+
+# OS junk
 Thumbs.db
 .DS_Store
