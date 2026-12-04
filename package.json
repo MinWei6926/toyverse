@@ -1,0 +1,38 @@
+{
+  "name": "toyverse",
+  "private": true,
+  "engines": {
+    "node": ">=22.6"
+  },
+  "workspaces": [
+    "apps/customer",
+    "apps/admin",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @toyverse/customer",
+    "dev:admin": "npm run dev --workspace @toyverse/admin",
+    "build": "npm run build --workspace @toyverse/contracts && npm run build --workspace @toyverse/customer && npm run build --workspace @toyverse/admin",
+    "typecheck": "npm run typecheck --workspace @toyverse/contracts && npm run typecheck --workspace @toyverse/customer && npm run typecheck --workspace @toyverse/admin",
+    "db:validate": "npm run db:validate --workspace @toyverse/admin",
+    "db:generate": "npm run db:generate --workspace @toyverse/admin",
+    "db:sync-catalog": "npm run db:sync-catalog --workspace @toyverse/admin",
+    "db:sync-and-export": "npm run db:sync-and-export --workspace @toyverse/admin",
+    "db:export-xlsx": "npm run db:export-xlsx --workspace @toyverse/admin",
+    "db:seed": "npm run db:seed --workspace @toyverse/admin"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/pg": "^8.15.6",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "dotenv": "^17.2.3",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true
+  }
+}

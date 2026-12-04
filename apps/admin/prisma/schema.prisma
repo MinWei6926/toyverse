@@ -1,0 +1,498 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductDataStatus {
+  SAMPLE_UNVERIFIED
+}
+
+enum MediaVerificationStatus {
+  UNVERIFIED
+}
+
+enum UserRole {
+  CUSTOMER
+  OWNER
+  ADMIN
+  STAFF
+}
+
+enum PaymentMethod {
+  COD
+  BANK
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum OrderStatus {
+  PENDING
+  PACKING
+  SHIPPING
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  DELIVERY_FAILED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  INSPECTED
+  REFUND_PENDING
+  REFUNDED
+  CLOSED
+}
+
+enum InventoryMovementType {
+  OPENING
+  RECEIPT
+  SALE
+  RETURN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+model User {
+  id           String       @id @default(dbgenerated("('A'::text || lpad(nextval('tv_user_id_seq'::regclass)::text, 6, '0'::text))"))
+  email        String       @unique
+  username     String       @unique
+  passwordHash String?
+  passwordSetupRequired Boolean @default(false)
+  passwordSetupTokenHash String? @unique
+  passwordSetupExpiresAt DateTime?
+  name         String
+  phone        String?
+  role         UserRole     @default(CUSTOMER)
+  active       Boolean      @default(true)
+  customer     Customer?
+  sessions     UserSession[]
+  userRoles    UserRoleAssignment[]
+  orders       Order[]
+  statusChanges OrderStatusHistory[]
+  reconciliations PaymentReconciliation[]
+  cancelReviews CancelRequest[] @relation("CancelReviewer")
+  supportTickets SupportTicket[]
+  returnActions ReturnRequest[] @relation("ReturnActor")
+  auditLogs    AuditLog[]
+  costConfirmedLots StockLot[] @relation("StockLotCostConfirmedBy")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([role, active])
+}
+
+model Customer {
+  id           String   @id @default(dbgenerated("('C'::text || lpad(nextval('tv_customer_id_seq'::regclass)::text, 6, '0'::text))"))
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provinceCode String?
+  provinceName String?
+  wardCode     String?
+  wardName     String?
+  streetAddress String?
+  orders       Order[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  name        String
+  assignments UserRoleAssignment[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id        String           @id @default(cuid())
+  key       String           @unique
+  label     String
+  roles     RolePermission[]
+  createdAt DateTime         @default(now())
+}
+
+model UserRoleAssignment {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Order {
+  id             String       @id @default(dbgenerated("('O'::text || lpad(nextval('tv_order_id_seq'::regclass)::text, 6, '0'::text))"))
+  orderCode      String       @unique
+  idempotencyKey String       @unique
+  userId         String?
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  recipientName String
+  phone          String
+  email          String?
+  provinceCode   String?
+  provinceName   String
+  wardCode       String?
+  wardName       String
+  streetAddress  String
+  customerNote   String?
+  internalNote   String?
+  carrier        String?
+  trackingCode   String?
+  subtotal       Int
+  shippingFee    Int
+  shippingRule   String
+  discount       Int          @default(0)
+  total          Int
+  status         OrderStatus  @default(PENDING)
+  items          OrderItem[]
+  histories      OrderStatusHistory[]
+  payment        Payment?
+  returnRequests ReturnRequest[]
+  cancelRequest CancelRequest?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+}
+
+model OrderItem {
+  id             String   @id @default(dbgenerated("('OI'::text || lpad(nextval('tv_order_item_id_seq'::regclass)::text, 6, '0'::text))"))
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sku            String
+  productName    String
+  productSlug    String
+  imageKey       String
+  productDataStatus ProductDataStatus @default(SAMPLE_UNVERIFIED)
+  imageVerificationStatus MediaVerificationStatus @default(UNVERIFIED)
+  quantity       Int
+  unitPrice      Int
+  lineTotal      Int
+  costOfGoods    Int?
+  fifoAllocations FifoAllocation[]
+  returnItems    ReturnItem[]
+  createdAt      DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(dbgenerated("('OH'::text || lpad(nextval('tv_order_history_id_seq'::regclass)::text, 6, '0'::text))"))
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actorId   String?
+  actor     User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  fromStatus OrderStatus?
+  toStatus  OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model Payment {
+  id            String        @id @default(dbgenerated("('P'::text || lpad(nextval('tv_payment_id_seq'::regclass)::text, 6, '0'::text))"))
+  orderId       String        @unique
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  amount        Int
+  reconciliations PaymentReconciliation[]
+  refunds       Refund[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model PaymentReconciliation {
+  id          String   @id @default(dbgenerated("('RC'::text || lpad(nextval('tv_reconciliation_id_seq'::regclass)::text, 6, '0'::text))"))
+  paymentId   String
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  actorId     String
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  reference   String?
+  note        String?
+  result      PaymentStatus
+  idempotencyKey String @unique
+  createdAt   DateTime @default(now())
+
+  @@index([paymentId, createdAt])
+}
+
+model StockLot {
+  id                String   @id @default(dbgenerated("('L'::text || lpad(nextval('tv_stock_lot_id_seq'::regclass)::text, 6, '0'::text))"))
+  productId         String
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotCode           String   @unique
+  quantityReceived  Int
+  quantityRemaining Int
+  unitCost          Int
+  sourceDocumentReference String?
+  costConfirmedAt   DateTime?
+  costConfirmedById String?
+  costConfirmedBy   User?    @relation("StockLotCostConfirmedBy", fields: [costConfirmedById], references: [id], onDelete: SetNull)
+  receivedAt        DateTime @default(now())
+  allocations       FifoAllocation[]
+  movements         InventoryMovement[]
+  createdAt         DateTime @default(now())
+
+  @@index([productId, receivedAt])
+  @@index([productId, costConfirmedAt, receivedAt])
+}
+
+model FifoAllocation {
+  id          String   @id @default(dbgenerated("('FA'::text || lpad(nextval('tv_fifo_allocation_id_seq'::regclass)::text, 6, '0'::text))"))
+  stockLotId  String
+  stockLot    StockLot @relation(fields: [stockLotId], references: [id], onDelete: Restrict)
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  quantity    Int
+  unitCost    Int
+  totalCost   Int
+  createdAt   DateTime @default(now())
+
+  @@index([orderItemId])
+}
+
+model InventoryMovement {
+  id          String               @id @default(dbgenerated("('IM'::text || lpad(nextval('tv_inventory_movement_id_seq'::regclass)::text, 6, '0'::text))"))
+  productId   String
+  product     Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  stockLotId  String?
+  stockLot    StockLot?             @relation(fields: [stockLotId], references: [id], onDelete: Restrict)
+  type        InventoryMovementType
+  quantity    Int
+  reason      String
+  reference   String?
+  actorId     String?
+  idempotencyKey String?            @unique
+  createdAt   DateTime              @default(now())
+
+  @@index([productId, createdAt])
+}
+
+model ReturnRequest {
+  id          String       @id @default(dbgenerated("('RR'::text || lpad(nextval('tv_return_request_id_seq'::regclass)::text, 6, '0'::text))"))
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerId  String
+  reason      String
+  customerNote String?
+  status      ReturnStatus @default(REQUESTED)
+  actorId     String?
+  actor       User?        @relation("ReturnActor", fields: [actorId], references: [id], onDelete: SetNull)
+  items       ReturnItem[]
+  refund       Refund?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([orderId, status])
+}
+
+enum CancelRequestStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+}
+
+model CancelRequest {
+  id          String @id @default(dbgenerated("('CR'::text || lpad(nextval('tv_cancel_request_id_seq'::regclass)::text, 6, '0'::text))"))
+  orderId     String @unique
+  order       Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerId  String
+  reason      String
+  customerNote String?
+  status      CancelRequestStatus @default(REQUESTED)
+  reviewerId  String?
+  reviewer    User? @relation("CancelReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewNote  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model SupportTicket {
+  id           String @id @default(dbgenerated("('ST'::text || lpad(nextval('tv_support_ticket_id_seq'::regclass)::text, 6, '0'::text))"))
+  userId       String?
+  user         User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName String
+  email        String
+  phone        String
+  orderReference String?
+  addressText   String?
+  issue        String
+  message      String
+  status       SupportTicketStatus @default(OPEN)
+  staffResponse String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email, createdAt])
+}
+
+model ReturnItem {
+  id              String       @id @default(dbgenerated("('RI'::text || lpad(nextval('tv_return_item_id_seq'::regclass)::text, 6, '0'::text))"))
+  returnRequestId String
+  returnRequest   ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+  orderItemId     String
+  orderItem       OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  quantity        Int
+  receivedQuantity Int         @default(0)
+  inspectedCondition String?
+  restockable     Boolean      @default(false)
+}
+
+model Refund {
+  id              String       @id @default(dbgenerated("('RF'::text || lpad(nextval('tv_refund_id_seq'::regclass)::text, 6, '0'::text))"))
+  returnRequestId String       @unique
+  returnRequest   ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+  paymentId       String
+  payment         Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amount          Int
+  status          String       @default("PENDING")
+  approvedById    String?
+  completedAt     DateTime?
+  idempotencyKey  String       @unique
+  createdAt       DateTime     @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("('AL'::text || lpad(nextval('tv_audit_log_id_seq'::regclass)::text, 6, '0'::text))"))
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entity     String
+  entityId   String?
+  requestId  String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entity, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model Brand {
+  id            String    @id @default(cuid())
+  name          String    @unique
+  initial       String
+  accentColor   String
+  localLogoPath String?
+  logoStatus    String
+  products      Product[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id               String            @id @default(cuid())
+  sku              String            @unique
+  slug             String            @unique
+  name             String
+  description      String
+  brandId          String?
+  brand            Brand?            @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  categoryId       String
+  category         Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  price            Int
+  oldPrice         Int?
+  sale             Int?
+  stock            Int
+  status           String
+  featured         Boolean           @default(false)
+  soldCount        Int               @default(0)
+  rating           Float?
+  specs            Json
+  imageKey         String            @unique
+  media            ProductMedia      @relation(fields: [imageKey], references: [key], onDelete: Restrict)
+  orderItems       OrderItem[]
+  stockLots        StockLot[]
+  inventoryMovements InventoryMovement[]
+  dataStatus       ProductDataStatus @default(SAMPLE_UNVERIFIED)
+  dataStatusNote   String
+  imageStatus      MediaVerificationStatus @default(UNVERIFIED)
+  imageStatusNote  String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([categoryId, status])
+  @@index([brandId])
+  @@index([featured, status])
+}
+
+model ProductMedia {
+  key                 String                  @id
+  alt                 String
+  filename            String
+  externalURL         String?
+  candidateImageURLs  Json
+  searchReference     String?
+  status              String
+  imageQuery          String
+  searchUrl           String
+  verificationStatus  MediaVerificationStatus @default(UNVERIFIED)
+  verificationNote    String
+  localAssetDirectory String
+  localAssetFiles     Json
+  localAssetStatus    String
+  product             Product?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+}

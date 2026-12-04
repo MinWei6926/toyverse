@@ -1,0 +1,17 @@
+node_modules/
+.next/
+dist/
+coverage/
+.turbo/
+.vercel
+.env
+.env.*
+!.env.example
+apps/admin/src/generated/
+apps/admin/prisma/dev.db
+apps/admin/prisma/customer-fixture-evidence.json
+/exports/
+*.log
+*.tsbuildinfo
+Thumbs.db
+.DS_Store

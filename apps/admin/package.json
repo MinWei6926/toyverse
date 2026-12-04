@@ -1,0 +1,33 @@
+{
+  "name": "@toyverse/admin",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "prisma generate && next build",
+    "start": "next start --port 3001",
+    "typecheck": "tsc --noEmit",
+    "db:validate": "prisma validate",
+    "db:generate": "prisma generate",
+    "db:vercel-prepare": "node prisma/vercel-prepare.mjs",
+    "db:seed": "prisma db seed",
+    "db:customer-fixtures": "node --experimental-strip-types prisma/create-customer-fixtures.mjs",
+    "db:sales-fixture": "node --experimental-strip-types prisma/create-sales-fixture.mjs",
+    "db:configure-homepage-discounts": "node --experimental-strip-types prisma/configure-homepage-discounts.mjs",
+    "db:sync-catalog": "node --experimental-strip-types prisma/sync-catalog.mjs",
+    "db:export-xlsx": "node --experimental-strip-types prisma/export-postgres-xlsx.mjs",
+    "db:sync-and-export": "node --experimental-strip-types prisma/sync-and-export.mjs"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "next": "^16.2.0",
+    "pg": "^8.16.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1"
+  }
+}

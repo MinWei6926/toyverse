@@ -1,0 +1,14 @@
+{
+  "lots": [
+    {
+      "sku": "REPLACE_WITH_SKU_1",
+      "lotCode": "REPLACE_WITH_RECORDED_LOT_CODE_1",
+      "documentReference": "REPLACE_WITH_EXACT_RECEIPT_OR_OPENING_DOCUMENT_REFERENCE_1"
+    },
+    {
+      "sku": "REPLACE_WITH_SKU_2",
+      "lotCode": "REPLACE_WITH_RECORDED_LOT_CODE_2",
+      "documentReference": "REPLACE_WITH_EXACT_RECEIPT_OR_OPENING_DOCUMENT_REFERENCE_2"
+    }
+  ]
+}
